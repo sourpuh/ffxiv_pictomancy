@@ -70,10 +70,52 @@ public sealed class DemoWindow : Window, IDisposable
             ImGui.EndTabItem();
         }
 
+        if (ImGui.BeginTabItem("UI Mask"))
+        {
+            DrawUIMaskTab();
+            ImGui.EndTabItem();
+        }
+
         ImGui.EndTabBar();
     }
 
     private VfxTab? _vfxTab;
+
+    private static void DrawUIMaskTab()
+    {
+        var avail = ImGui.GetContentRegionAvail();
+        var snapshot = PctService.Debug.UIMaskSnapshotHandle;
+        var snapshotSize = PctService.Debug.UIMaskSnapshotSize;
+        var bbCopy = PctService.Debug.UIMaskBackbufferCopyHandle;
+        var bbCopySize = PctService.Debug.UIMaskBackbufferCopySize;
+        var mask = PctService.Debug.UIMaskHandle;
+
+        // Three stacked previews; each row gets a third of the remaining height.
+        float rowHeight = MathF.Max(96f, (avail.Y - ImGui.GetStyle().ItemSpacing.Y * 4 - ImGui.GetFrameHeightWithSpacing() * 3) / 3f);
+
+        DrawTexturePreview("Snapshot (pre-UI)", snapshot, snapshotSize, rowHeight);
+        DrawTexturePreview("Backbuffer Copy (post-UI)", bbCopy, bbCopySize, rowHeight);
+        DrawTexturePreview("Mask", mask, snapshotSize, rowHeight);
+    }
+
+    private static void DrawTexturePreview(string label, nint? handle, (int Width, int Height)? size, float rowHeight)
+    {
+        ImGui.TextUnformatted(label);
+        if (handle is null || handle == nint.Zero || size is not { } sz || sz.Width <= 0 || sz.Height <= 0)
+        {
+            ImGui.TextDisabled("  (not available — UIMaskCapture disabled or no snapshot yet)");
+            return;
+        }
+        float aspect = sz.Width / (float)sz.Height;
+        float displayW = ImGui.GetContentRegionAvail().X;
+        float displayH = displayW / aspect;
+        if (displayH > rowHeight)
+        {
+            displayH = rowHeight;
+            displayW = displayH * aspect;
+        }
+        ImGui.Image((ulong)handle.Value, new Vector2(displayW, displayH));
+    }
 
     private void DrawDxTab()
     {

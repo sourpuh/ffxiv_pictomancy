@@ -172,4 +172,36 @@ public class PctService
         return fadeMiddleWidget != null && fadeMiddleWidget->IsVisible ||
             fadeBlackWidget != null && fadeBlackWidget->IsVisible;
     }
+
+    /// <summary>
+    /// Debug accessors for inspecting Pictomancy's internal state. Intended for diagnostic UIs only;
+    /// the exposed handles point into render-thread-managed textures and are unstable across frames.
+    /// </summary>
+    public static class Debug
+    {
+        /// <summary>Pre-UI backbuffer snapshot captured by <see cref="UIMask.BackbufferSubtraction"/>; <c>null</c> if no snapshot has been taken yet.</summary>
+        public static nint? UIMaskSnapshotHandle => _dxRenderer?.UIMaskCapture?.SnapshotSRV?.NativePointer;
+        public static (int Width, int Height)? UIMaskSnapshotSize
+        {
+            get
+            {
+                var t = _dxRenderer?.UIMaskCapture?.Snapshot;
+                return t == null ? null : (t.Description.Width, t.Description.Height);
+            }
+        }
+
+        /// <summary>Post-UI backbuffer copy used as the "with UI" input to the diff shader; only populated after <c>BuildMask</c> has run at least once.</summary>
+        public static nint? UIMaskBackbufferCopyHandle => _dxRenderer?.UIMaskCapture?.BackbufferCopySRV?.NativePointer;
+        public static (int Width, int Height)? UIMaskBackbufferCopySize
+        {
+            get
+            {
+                var t = _dxRenderer?.UIMaskCapture?.BackbufferCopy;
+                return t == null ? null : (t.Description.Width, t.Description.Height);
+            }
+        }
+
+        /// <summary>Final mask produced by the diff shader.</summary>
+        public static nint? UIMaskHandle => _dxRenderer?.UIMaskCapture?.MaskSRV?.NativePointer;
+    }
 }

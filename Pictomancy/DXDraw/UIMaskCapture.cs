@@ -45,6 +45,10 @@ internal unsafe class UIMaskCapture : IDisposable
     private ShaderResourceView? _bbCopySRV;
 
     public ShaderResourceView? MaskSRV => _maskSRV;
+    public ShaderResourceView? SnapshotSRV => _snapshotSRV;
+    public ShaderResourceView? BackbufferCopySRV => _bbCopySRV;
+    public Texture2D? Snapshot => _snapshot;
+    public Texture2D? BackbufferCopy => _bbCopy;
     public bool HasSnapshot => _snapshot != null;
 
     // Used to snapshot once we see a bind that includes a DSV.
