@@ -20,6 +20,7 @@ internal class ProjectedTriFill : IDisposable
         public Vector2 RenderTargetSize;
         public Vector2 PixelToUv;
         public Vector3 CameraPos;
+        public float NearPlane;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -132,6 +133,7 @@ internal class ProjectedTriFill : IDisposable
                 float2 renderTargetSize;
                 float2 pixelToUv;
                 float3 cameraPos;
+                float nearPlane;
             };
             """ + ShapeSharedShader.Mixin + ShapeSharedShader.ProjectedMixin + """
             struct Tri
@@ -323,5 +325,6 @@ internal class ProjectedTriFill : IDisposable
         _ctx.Context.PixelShader.SetConstantBuffer(0, _constantBuffer);
         _ctx.Context.GeometryShader.Set(null);
         _ctx.Context.Rasterizer.State = _rs;
+        _ctx.BindSceneSampler();
     }
 }

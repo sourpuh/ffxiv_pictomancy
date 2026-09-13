@@ -1,15 +1,16 @@
 ﻿using Dalamud.Game.ClientState.Objects.Types;
-using SourOmen.Structs;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using System.Numerics;
 
 namespace Pictomancy.VfxDraw;
+
 public unsafe class GameObjectVfx : IDisposable
 {
     internal IGameObject target;
     internal IGameObject source;
     internal Vector3 scale;
     internal Vector4 color;
-    internal VfxData* data;
+    internal VfxObject* vfx;
 
     public static GameObjectVfx Create(string path, IGameObject target, IGameObject source, Vector3 scale, Vector4 color)
     {
@@ -22,33 +23,37 @@ public unsafe class GameObjectVfx : IDisposable
         this.source = source;
         this.scale = scale;
         this.color = color;
-        data = CreateGameObjectVfxInternal(path, target, source, scale, color);
+        vfx = CreateGameObjectVfxInternal(path, target, source, scale, color);
+        if (vfx == null) throw new ArgumentNullException(nameof(path), "null vfx data");
     }
 
     public void Dispose()
     {
-        VfxFunctions.DestroyVfx(data);
-        data = null;
+        if (vfx != null)
+            VfxFunctions.ActorVfxRemove(vfx, 1);
+        vfx = null;
     }
 
-    private static VfxData* CreateGameObjectVfxInternal(string path, IGameObject target, IGameObject source, Vector3 scale, Vector4 color)
+    private static VfxObject* CreateGameObjectVfxInternal(string path, IGameObject target, IGameObject source, Vector3 scale, Vector4 color)
     {
-        var pathBytes = System.Text.Encoding.UTF8.GetBytes(path);
+        var pathBytes = VfxFunctions.PathBytes(path);
         fixed (byte* pathPtr = pathBytes)
         {
-            var vfx = VfxFunctions.CreateGameObjectVfxInternal(pathPtr, target.Address, source.Address, 1, 0, 0, 1);
-            vfx->Instance->Scale = scale;
-            vfx->Instance->Color = color;
-
-            return vfx;
+            var obj = VfxFunctions.ActorVfxCreate(pathPtr, target.Address, source.Address, -1, 0, 0, 0);
+            if (obj == null) return null;
+            obj->Scale = scale;
+            obj->Color = color;
+            return obj;
         }
     }
+
     public void UpdateColor(Vector4 color)
     {
+        if (vfx == null) return;
         if (this.color == color)
             return;
 
         this.color = color;
-        VfxFunctions.UpdateVfxColor(data->Instance, color.X, color.Y, color.Z, color.W);
+        vfx->Color = color;
     }
 }

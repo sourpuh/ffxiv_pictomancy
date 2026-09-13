@@ -17,6 +17,7 @@ internal class Sprite : IDisposable
         public Matrix ViewProj;
         public Vector2 RenderTargetSize;
         public Vector2 PixelToUv;
+        public float NearPlane;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -84,15 +85,11 @@ internal class Sprite : IDisposable
                 float4x4 viewProj;
                 float2 renderTargetSize;
                 float2 pixelToUv;
+                float nearPlane;
             };
 
             Texture2D<float4> _userTex : register(t3);
-            SamplerState _userSampler
-            {
-                Filter = MIN_MAG_MIP_LINEAR;
-                AddressU = CLAMP;
-                AddressV = CLAMP;
-            };
+            SamplerState _userSampler : register(s3);
 
             struct SpriteInstance
             {
@@ -247,5 +244,7 @@ internal class Sprite : IDisposable
         _ctx.Context.PixelShader.SetConstantBuffer(0, _constantBuffer);
         _ctx.Context.GeometryShader.Set(null);
         _ctx.Context.Rasterizer.State = _rs;
+        _ctx.BindSceneSampler();
+        _ctx.BindUserSampler();
     }
 }

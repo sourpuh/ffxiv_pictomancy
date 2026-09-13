@@ -10,8 +10,8 @@ public class PctDrawList : IDisposable
 {
     internal readonly ImDrawListPtr _drawList;
     internal readonly List<Vector3> _path;
-    private readonly List<(Vector3 worldPos, uint color, string text, float scale)> _textQueue = new();
-    private readonly List<(Vector3 worldPos, float radiusPixels, uint color, uint numSegments)> _dotQueue = new();
+    private readonly List<(Vector3 worldPos, uint color, string text, float scale)> _textFallback = new();
+    private readonly List<(Vector3 worldPos, float radiusPixels, uint color, uint numSegments)> _dotFallback = new();
     internal readonly DXRenderer _renderer;
     internal readonly SceneDepth _sceneDepth;
     internal readonly SceneInfo _sceneInfo;
@@ -101,13 +101,13 @@ public class PctDrawList : IDisposable
 
         if (_autodraw is not AutoDraw.None)
         {
-            foreach (var (worldPos, radiusPixels, color, numSegments) in _dotQueue)
+            foreach (var (worldPos, radiusPixels, color, numSegments) in _dotFallback)
             {
                 if (!PctService.GameGui.WorldToScreen(worldPos, out var position2D))
                     continue;
                 _drawList.AddCircleFilled(position2D, radiusPixels, color, (int)numSegments);
             }
-            foreach (var (worldPos, color, text, scale) in _textQueue)
+            foreach (var (worldPos, color, text, scale) in _textFallback)
             {
                 if (!PctService.GameGui.WorldToScreen(worldPos, out var position2D))
                     continue;
@@ -117,37 +117,41 @@ public class PctDrawList : IDisposable
                 ImGui.SetWindowFontScale(1f);
             }
         }
-        _dotQueue.Clear();
-        _textQueue.Clear();
+        _dotFallback.Clear();
+        _textFallback.Clear();
 
         if (isMyWindow)
             ImGui.End();
     }
 
     /// <summary>
-    /// Add text to a position in world space using default font and size.
-    /// Currently uses Imgui to draw thus is not clipped or drawn without AutoDraw.
+    /// Add text to a position in world space using the current ImGui font.
+    /// Drawn with the DirectX overlay so it is occluded, clipped, and UI-masked like other shapes.
     /// </summary>
     /// <param name="position">Position in world space</param>
     /// <param name="color">Text color</param>
     /// <param name="text">Text to draw</param>
-    /// <param name="scale">Scale to draw; looks bad when using high numbers; let me know if you actually want that fixed.</param>
-    public void AddText(Vector3 position, uint color, string text, float scale = 1)
+    /// <param name="scale">Scale relative to the current ImGui font size.</param>
+    /// <param name="p">Optional occlusion/fade override; defaults to <see cref="DefaultParams"/>.</param>
+    public void AddText(Vector3 position, uint color, string text, float scale = 1, PctDxParams? p = null)
     {
-        _textQueue.Add((position, color, text, scale));
+        if (!_renderer.DrawWorldText(position, color, text, scale, p ?? DefaultParams))
+            _textFallback.Add((position, color, text, scale));
     }
 
     /// <summary>
-    /// Add dot to a position in world space.
-    /// Currently uses Imgui to draw thus is not clipped or drawn without AutoDraw.
+    /// Add a screen-space dot at a position in world space.
+    /// Drawn with the DirectX overlay so it is occluded, clipped, and UI-masked like other shapes.
     /// </summary>
     /// <param name="position">Position in world space</param>
     /// <param name="radiusPixels">Dot radius in pixels</param>
     /// <param name="color">Dot color</param>
-    /// <param name="numSegments">Number of segments used to draw dot</param>
-    public void AddDot(Vector3 position, float radiusPixels, uint color, uint numSegments = 0)
+    /// <param name="numSegments">Unused; kept for API compatibility.</param>
+    /// <param name="p">Optional occlusion/fade override; defaults to <see cref="DefaultParams"/>.</param>
+    public void AddDot(Vector3 position, float radiusPixels, uint color, uint numSegments = 0, PctDxParams? p = null)
     {
-        _dotQueue.Add((position, radiusPixels, color, numSegments));
+        if (!_renderer.DrawDot(position, radiusPixels, color, p ?? DefaultParams))
+            _dotFallback.Add((position, radiusPixels, color, numSegments));
     }
 
     /// <summary>

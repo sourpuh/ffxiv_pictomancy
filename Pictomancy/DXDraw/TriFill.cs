@@ -17,6 +17,7 @@ internal class TriFill : IDisposable
     {
         public Matrix ViewProj;
         public Vector2 PixelToUv;
+        public float NearPlane;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -102,6 +103,7 @@ internal class TriFill : IDisposable
             {
                 float4x4 viewProj;
                 float2 pixelToUv;
+                float nearPlane;
             };
             """ + ShapeSharedShader.Mixin + """
             struct Point
@@ -196,5 +198,6 @@ internal class TriFill : IDisposable
         _ctx.Context.PixelShader.Set(_ps);
         _ctx.Context.PixelShader.SetConstantBuffer(0, _constantBuffer);
         _ctx.Context.GeometryShader.Set(null);
+        _ctx.BindSceneSampler();
     }
 }

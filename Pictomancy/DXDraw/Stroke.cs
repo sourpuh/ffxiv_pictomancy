@@ -20,6 +20,7 @@ internal class Stroke : IDisposable
         public Matrix ViewProj;
         public Vector2 RenderTargetSize;
         public Vector2 PixelToUv;
+        public float NearPlane;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -138,6 +139,7 @@ internal class Stroke : IDisposable
                 float4x4 viewProj;
                 float2 renderTargetSize;
                 float2 pixelToUv;
+                float nearPlane;
             };
             """ + ShapeSharedShader.Mixin + """
             struct Line
@@ -363,6 +365,7 @@ internal class Stroke : IDisposable
         _ctx.Context.GeometryShader.SetConstantBuffer(0, _constantBuffer);
         _ctx.Context.PixelShader.Set(_ps);
         _ctx.Context.PixelShader.SetConstantBuffer(0, _constantBuffer);
+        _ctx.BindSceneSampler();
     }
 
 }

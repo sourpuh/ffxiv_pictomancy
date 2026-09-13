@@ -77,10 +77,19 @@ public class PctService
 
         if (options.EnableVfxRenderer)
         {
-            _vfxRenderer = new();
-            VfxFunctions.Initialize();
-            Framework.Update += Update;
-            _vfxFrameworkSubscribed = true;
+            try
+            {
+                VfxFunctions.Initialize();
+                _vfxRenderer = new();
+                Framework.Update += Update;
+                _vfxFrameworkSubscribed = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "[Pictomancy] VFX renderer failed to initialize; omen/lockon/channeling draws will be unavailable.");
+                _vfxRenderer?.Dispose();
+                _vfxRenderer = null;
+            }
         }
 
         return new PctContext();
@@ -162,7 +171,9 @@ public class PctService
         }
         else if (mask is UIMask.Default)
         {
-            mask = _gbHeartbeat.Alive() || IsResolutionScaled() ? UIMask.None : UIMask.BackbufferAlpha;
+            // 7.56 writes an opaque swapchain. Sampling backbuffer alpha as a UI mask
+            // multiplies the overlay by ~0 and makes every DX shape disappear.
+            mask = UIMask.None;
         }
 
         return DrawList = new PctDrawList(

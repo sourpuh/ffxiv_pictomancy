@@ -122,9 +122,21 @@ internal class RenderTarget : IDisposable
         ctx.Context.OutputMerger.SetBlendState(localBlend);
 
         ctx.Context.ClearRenderTargetView(_processedRTV, new());
-        ctx.Context.OutputMerger.SetTargets(_processedRTV);
+        ctx.Context.OutputMerger.SetTargets((DepthStencilView?)null, _processedRTV);
 
         fsp.Draw(ctx, _baseSRV, _backBufferSRV!);
+    }
+
+    public void ExecuteUnmaskedFSP(RenderContext ctx, FullScreenPass fsp)
+    {
+        using var localBlend = new BlendState(ctx.Device, BlendStateDescription.Default());
+        ctx.Context.OutputMerger.SetBlendState(localBlend);
+
+        ctx.Context.ClearRenderTargetView(_processedRTV, new());
+        ctx.Context.OutputMerger.SetTargets((DepthStencilView?)null, _processedRTV);
+
+        fsp.UpdateConstants(ctx, new FullScreenPass.Constants { MaxAlpha = PctService.Hints.MaxAlphaFraction, UseMask = 0f });
+        fsp.Draw(ctx, _baseSRV, _baseSRV);
     }
 
     private void ValidateBackBufferResources(Device device, Texture2DDescription backBufferDesc)

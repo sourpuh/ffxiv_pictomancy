@@ -1,7 +1,9 @@
-﻿using SourOmen.Structs;
+﻿using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using System.Numerics;
+using CSQuaternion = FFXIVClientStructs.FFXIV.Common.Math.Quaternion;
 
 namespace Pictomancy.VfxDraw;
+
 public unsafe class Vfx : IDisposable
 {
     internal string? path;
@@ -9,56 +11,54 @@ public unsafe class Vfx : IDisposable
     internal Vector3 size;
     internal float rotation;
     internal Vector4 color;
-    internal VfxData* data;
+    internal VfxObject* vfx;
     internal bool pctOwned = false;
 
     public static Vfx Create(string path, Vector3 position, Vector3 size, float rotation, Vector4? color = null)
     {
-        var data = CreateVfxInternal(path, position, size, rotation, color ?? Vector4.One);
-        Vfx vfx = new(path, data, position, size, rotation, color ?? Vector4.One);
-        vfx.pctOwned = true;
-        return vfx;
+        var obj = CreateVfxInternal(path, position, size, rotation, color ?? Vector4.One);
+        Vfx wrapper = new(path, obj, position, size, rotation, color ?? Vector4.One);
+        wrapper.pctOwned = true;
+        return wrapper;
     }
 
-    public static Vfx Wrap(VfxData* data, Vector3 position, Vector3 size, float rotation, Vector4? color = null)
+    public static Vfx Wrap(VfxObject* data, Vector3 position, Vector3 size, float rotation, Vector4? color = null)
     {
-        Vfx vfx = new(null, data, position, size, rotation, color ?? Vector4.One);
-        return vfx;
+        return new(null, data, position, size, rotation, color ?? Vector4.One);
     }
 
-    private Vfx(string? path, VfxData* data, Vector3 position, Vector3 size, float rotation, Vector4 color)
+    private Vfx(string? path, VfxObject* data, Vector3 position, Vector3 size, float rotation, Vector4 color)
     {
-        if (data == null) throw new ArgumentNullException("null vfx data");
+        if (data == null) throw new ArgumentNullException(nameof(data), "null vfx data");
         this.path = path;
-        this.data = data;
+        this.vfx = data;
         this.position = position;
         this.size = size;
         this.rotation = rotation;
+        this.color = color;
     }
 
-    public bool IsValid => data != null && data->Instance != null;
+    public bool IsValid => vfx != null;
 
     public void Dispose()
     {
         if (pctOwned && IsValid)
-            VfxFunctions.DestroyVfx(data);
-        data = null;
+            VfxFunctions.RemoveStaticVfx(vfx);
+        vfx = null;
     }
 
-    private static VfxData* CreateVfxInternal(string path, Vector3 position, Vector3 size, float rotation, Vector4 color)
+    private static VfxObject* CreateVfxInternal(string path, Vector3 position, Vector3 size, float rotation, Vector4 color)
     {
-        var pathBytes = System.Text.Encoding.UTF8.GetBytes(path);
+        var obj = VfxObject.Create(path, VfxFunctions.PoolName);
+        if (obj == null)
+            throw new InvalidOperationException($"VfxObject.Create returned null for '{path}'");
 
-        var init = new VfxInitData();
-        VfxFunctions.VfxInitDataCtor(&init);
-
-        fixed (byte* pathPtr = pathBytes)
-        {
-            var vfx = VfxFunctions.CreateVfx(pathPtr, &init, 2, 0, position.X, position.Y, position.Z, size.X, size.Y, size.Z, rotation, 1, -1);
-            vfx->Instance->Color = color;
-
-            return vfx;
-        }
+        ApplyTransform(obj, position, size, rotation);
+        obj->Color = color;
+        obj->SomeFlags &= 0xF7;
+        // -1 flags: keep the VFX alive until we explicitly remove it (per-frame tracking).
+        obj->Update(0.0f, -1);
+        return obj;
     }
 
     public void UpdatePosition(Vector3 position)
@@ -85,31 +85,7 @@ public unsafe class Vfx : IDisposable
         this.position = position;
         this.size = size;
         this.rotation = rotation;
-
-        AlignedMatrix4x4 matrix = new();
-        Matrix4x4* alignedMatrix = matrix.Get;
-        alignedMatrix->M11 = size.X;
-        alignedMatrix->M12 = 0;
-        alignedMatrix->M13 = 0;
-        alignedMatrix->M14 = 0;
-
-        alignedMatrix->M21 = 0;
-        alignedMatrix->M22 = size.Y;
-        alignedMatrix->M23 = 0;
-        alignedMatrix->M24 = 0;
-
-        alignedMatrix->M31 = 0;
-        alignedMatrix->M32 = 0;
-        alignedMatrix->M33 = size.Z;
-        alignedMatrix->M34 = 0;
-
-        VfxFunctions.RotateMatrix(alignedMatrix, rotation);
-
-        alignedMatrix->M41 = position.X;
-        alignedMatrix->M42 = position.Y;
-        alignedMatrix->M43 = position.Z;
-        alignedMatrix->M44 = 0;
-        VfxFunctions.UpdateVfxTransform(data->Instance, alignedMatrix);
+        ApplyTransform(vfx, position, size, rotation);
     }
 
     public void UpdateColor(Vector4 color)
@@ -118,14 +94,23 @@ public unsafe class Vfx : IDisposable
         if (this.color == color) return;
 
         this.color = color;
-        VfxFunctions.UpdateVfxColor(data->Instance, color.X, color.Y, color.Z, color.W);
+        vfx->Color = color;
     }
 
     private void MaybeRefreshVfxResourceInstance()
     {
         if (!IsValid && pctOwned && path != null)
         {
-            data = CreateVfxInternal(path, position, size, rotation, color);
+            vfx = CreateVfxInternal(path, position, size, rotation, color);
         }
+    }
+
+    private static void ApplyTransform(VfxObject* obj, Vector3 position, Vector3 size, float rotation)
+    {
+        obj->Position = position;
+        obj->Scale = size;
+        obj->Rotation = CSQuaternion.CreateFromYawPitchRoll(rotation, 0, 0);
+        obj->IsTransformChanged = true;
+        obj->UpdateTransforms(true);
     }
 }

@@ -126,7 +126,14 @@ public class VfxRenderer : IDisposable
         }
         else
         {
-            trackedVfx.TouchNew(key, Vfx.Create(path, position, scale, rotation, color));
+            try
+            {
+                trackedVfx.TouchNew(key, Vfx.Create(path, position, scale, rotation, color));
+            }
+            catch (Exception ex)
+            {
+                PctService.Log.Error(ex, "[Pictomancy] Failed to create VFX '{Path}'", path);
+            }
         }
     }
 
@@ -141,7 +148,14 @@ public class VfxRenderer : IDisposable
         }
         else
         {
-            trackedGOVfx.TouchNew(key, GameObjectVfx.Create(path, target, source, scale, color));
+            try
+            {
+                trackedGOVfx.TouchNew(key, GameObjectVfx.Create(path, target, source, scale, color));
+            }
+            catch (Exception ex)
+            {
+                PctService.Log.Error(ex, "[Pictomancy] Failed to create GameObject VFX '{Path}'", path);
+            }
         }
     }
 

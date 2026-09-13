@@ -1,46 +1,36 @@
-﻿using SourOmen.Structs;
-using System.Numerics;
+﻿using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using System.Runtime.InteropServices;
 
 namespace Pictomancy.VfxDraw;
+
 public static unsafe class VfxFunctions
 {
-    public const string VfxInitDataCtorSig = "E8 ?? ?? ?? ?? 8D 57 06 48 8D 4C 24 ??";
-    public delegate VfxInitData* VfxInitDataCtorDelegate(VfxInitData* self);
-    public static VfxInitDataCtorDelegate VfxInitDataCtor;
+    public const string PoolName = "Client.System.Scheduler.Instance.VfxObject";
 
-    public const string CreateVfxSig = "E8 ?? ?? ?? ?? 48 8B D8 48 8D 95";
-    public delegate VfxData* CreateVfxDelegate(byte* path, VfxInitData* init, byte a3, byte a4, float originX, float originY, float originZ, float sizeX, float sizeY, float sizeZ, float angle, float duration, int a13);
-    public static CreateVfxDelegate CreateVfx;
+    // Kept from VFXEditor; CS does not currently expose static VFX teardown.
+    public const string StaticVfxRemoveSig = "40 53 48 83 EC 20 48 8B D9 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 28 33 D2 E8 ?? ?? ?? ?? 48 8B 8B ?? ?? ?? ?? 48 85 C9";
+    public delegate nint RemoveStaticVfxDelegate(VfxObject* vfx);
+    public static RemoveStaticVfxDelegate RemoveStaticVfx = null!;
 
-    public const string CreateGameObjectVfxSig = "E8 ?? ?? ?? ?? 48 8B D8 48 85 C0 74 27 B2 01";
-    public delegate VfxData* CreateGameObjectVfxDelegate(byte* path, nint target, nint source, float a4, byte a5, ushort a6, byte a7);
-    public static CreateGameObjectVfxDelegate CreateGameObjectVfxInternal;
+    public const string ActorVfxCreateSig = "40 53 55 56 57 48 81 EC ?? ?? ?? ?? 0F 29 B4 24 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 84 24 ?? ?? ?? ?? 0F B6 AC 24 ?? ?? ?? ?? 0F 28 F3 49 8B F8";
+    public delegate VfxObject* ActorVfxCreateDelegate(byte* path, nint target, nint source, float a4, byte a5, ushort a6, byte a7);
+    public static ActorVfxCreateDelegate ActorVfxCreate = null!;
 
-    public const string DestroyVfxSig = "E8 ?? ?? ?? ?? 4D 89 A4 DE ?? ?? ?? ??";
-    public delegate void DestroyVfxDataDelegate(VfxData* self);
-    public static DestroyVfxDataDelegate DestroyVfx;
-
-    public const string UpdateVfxTransformSig = "E8 ?? ?? ?? ?? EB 19 48 8B 0B";
-    public delegate long UpdateVfxTransformDelegate(VfxResourceInstance* vfxInstance, Matrix4x4* transform);
-    public static UpdateVfxTransformDelegate UpdateVfxTransform;
-
-    public const string UpdateVfxColorSig = "E8 ?? ?? ?? ?? 8B 4B F3";
-    public delegate long UpdateVfxColorDelegate(VfxResourceInstance* vfxInstance, float r, float g, float b, float a);
-    public static UpdateVfxColorDelegate UpdateVfxColor;
-
-    public const string RotateMatrixSig = "E8 ?? ?? ?? ?? 4C 8D 76 20";
-    public delegate void RotateMatrixDelegate(Matrix4x4* matrix, float rotation);
-    public static RotateMatrixDelegate RotateMatrix;
+    public const string ActorVfxRemoveSig = "0F 11 48 10 48 8D 05";
+    public delegate nint ActorVfxRemoveDelegate(VfxObject* vfx, byte a2);
+    public static ActorVfxRemoveDelegate ActorVfxRemove = null!;
 
     internal static void Initialize()
     {
-        VfxInitDataCtor = Marshal.GetDelegateForFunctionPointer<VfxInitDataCtorDelegate>(PctService.SigScanner.ScanText(VfxInitDataCtorSig));
-        CreateVfx = Marshal.GetDelegateForFunctionPointer<CreateVfxDelegate>(PctService.SigScanner.ScanText(CreateVfxSig));
-        CreateGameObjectVfxInternal = Marshal.GetDelegateForFunctionPointer<CreateGameObjectVfxDelegate>(PctService.SigScanner.ScanText(CreateGameObjectVfxSig));
-        DestroyVfx = Marshal.GetDelegateForFunctionPointer<DestroyVfxDataDelegate>(PctService.SigScanner.ScanText(DestroyVfxSig));
-        UpdateVfxTransform = Marshal.GetDelegateForFunctionPointer<UpdateVfxTransformDelegate>(PctService.SigScanner.ScanText(UpdateVfxTransformSig));
-        UpdateVfxColor = Marshal.GetDelegateForFunctionPointer<UpdateVfxColorDelegate>(PctService.SigScanner.ScanText(UpdateVfxColorSig));
-        RotateMatrix = Marshal.GetDelegateForFunctionPointer<RotateMatrixDelegate>(PctService.SigScanner.ScanText(RotateMatrixSig));
+        var scanner = PctService.SigScanner;
+        RemoveStaticVfx = Marshal.GetDelegateForFunctionPointer<RemoveStaticVfxDelegate>(scanner.ScanText(StaticVfxRemoveSig));
+        ActorVfxCreate = Marshal.GetDelegateForFunctionPointer<ActorVfxCreateDelegate>(scanner.ScanText(ActorVfxCreateSig));
+
+        // ActorVfxRemove is referenced via a RIP-relative LEA, not a direct function start.
+        var actorVfxRemoveLea = scanner.ScanText(ActorVfxRemoveSig) + 7;
+        var actorVfxRemove = actorVfxRemoveLea + Marshal.ReadInt32(actorVfxRemoveLea) + 4;
+        ActorVfxRemove = Marshal.GetDelegateForFunctionPointer<ActorVfxRemoveDelegate>(actorVfxRemove);
     }
+
+    internal static byte[] PathBytes(string path) => System.Text.Encoding.UTF8.GetBytes(path + '\0');
 }

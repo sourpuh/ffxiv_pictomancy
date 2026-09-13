@@ -17,6 +17,7 @@ internal class FanFill : IDisposable
     {
         public Matrix ViewProj;
         public Vector2 PixelToUv;
+        public float NearPlane;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -112,6 +113,7 @@ internal class FanFill : IDisposable
             {
                 float4x4 viewProj;
                 float2 pixelToUv;
+                float nearPlane;
             };
             """ + ShapeSharedShader.Mixin + """
 
@@ -233,5 +235,6 @@ internal class FanFill : IDisposable
         _ctx.Context.PixelShader.Set(_ps);
         _ctx.Context.PixelShader.SetConstantBuffer(0, _constantBuffer);
         _ctx.Context.GeometryShader.Set(null);
+        _ctx.BindSceneSampler();
     }
 }

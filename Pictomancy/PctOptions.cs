@@ -39,4 +39,7 @@ public sealed class PctOptions
 
     /// <summary>Max sprite instances drawn per frame.</summary>
     public int MaxSprites { get; init; } = 256;
+
+    /// <summary>Max screen-space overlay markers (dots + text glyphs) drawn per frame.</summary>
+    public int MaxOverlayMarkers { get; init; } = 2048;
 }

@@ -29,6 +29,7 @@ internal class FullScreenPass : IDisposable
     private readonly SharpDX.Direct3D11.Buffer _constantBuffer;
     private readonly VertexShader _vs;
     private readonly PixelShader _ps;
+    private readonly DepthStencilState _dss;
     public FullScreenPass(RenderContext ctx)
     {
         var shader = """
@@ -40,13 +41,7 @@ internal class FullScreenPass : IDisposable
 
             Texture2D<float4> inputTexture : register(t0);
             Texture2D<float4> maskTexture  : register(t1);
-
-            SamplerState TextureSampler
-            {
-                Filter = MIN_MAG_MIP_POINT;
-                AddressU = CLAMP;
-                AddressV = CLAMP;
-            };
+            SamplerState TextureSampler : register(s0);
 
             struct VSOutput
             {
@@ -65,7 +60,7 @@ internal class FullScreenPass : IDisposable
 
             float4 ps(VSOutput input) : SV_Target
             {
-                float4 color = inputTexture.Sample(TextureSampler, input.uv);
+                float4 color = inputTexture[uint2(input.pos.xy)];
                 if (color.a > 0)
                 {
                     color.rgb /= color.a;
@@ -75,10 +70,7 @@ internal class FullScreenPass : IDisposable
                 if (useMask > 0.5)
                 {
                     float4 mask = maskTexture.Sample(TextureSampler, input.uv);
-                    // Apply mask alpha squared.
-                    // (I don't think this is mathematically correct but it looks better)
-                    maskAlpha = 1 - mask.a;
-                    maskAlpha *= maskAlpha;
+                    maskAlpha = pow(1.0 - mask.a, 2.0);
                 }
                 color.a = min(color.a, maxAlpha) * maskAlpha;
                 return color;
@@ -94,6 +86,12 @@ internal class FullScreenPass : IDisposable
         _ps = new(ctx.Device, ps.Bytecode);
 
         _constantBuffer = new(ctx.Device, 16, ResourceUsage.Default, BindFlags.ConstantBuffer, CpuAccessFlags.None, ResourceOptionFlags.None, 0);
+
+        var dssDesc = DepthStencilStateDescription.Default();
+        dssDesc.IsDepthEnabled = false;
+        dssDesc.DepthWriteMask = DepthWriteMask.Zero;
+        dssDesc.IsStencilEnabled = false;
+        _dss = new(ctx.Device, dssDesc);
     }
 
     public void Dispose()
@@ -101,6 +99,7 @@ internal class FullScreenPass : IDisposable
         _constantBuffer.Dispose();
         _vs.Dispose();
         _ps.Dispose();
+        _dss.Dispose();
     }
 
     public void UpdateConstants(RenderContext ctx, Constants consts)
@@ -114,7 +113,9 @@ internal class FullScreenPass : IDisposable
         ctx.Context.VertexShader.Set(_vs);
         ctx.Context.PixelShader.Set(_ps);
         ctx.Context.PixelShader.SetConstantBuffer(0, _constantBuffer);
+        ctx.Context.PixelShader.SetSampler(0, ctx.PointClamp);
         ctx.Context.GeometryShader.Set(null);
+        ctx.Context.OutputMerger.SetDepthStencilState(_dss, 0);
     }
 
     public void Draw(RenderContext ctx, ShaderResourceView baseSRV, ShaderResourceView maskSRV)

@@ -18,26 +18,28 @@ internal static class ShapeSharedShader
         Texture2D<float4> _sceneDepth : register(t0);
         Texture2D<float4> _sceneInfo : register(t1);
         Texture2D<float4> _sceneNormal : register(t2);
-        SamplerState _sceneSampler
-        {
-            Filter = MIN_MAG_MIP_POINT;
-            AddressU = CLAMP;
-            AddressV = CLAMP;
-        };
+        SamplerState _sceneSampler : register(s0);
     """;
 
-    // Requires cbuffer fields: `viewProj`, `pixelToUv`.
+    // Requires cbuffer fields: `viewProj`, `pixelToUv`, `nearPlane`.
     public const string Mixin = """
-        float4 applyOcclusionFade(float4 color, float sceneNdcZ, float pixelNdcZ, float2 occlusionParams)
+        float4 applyOcclusionFade(float4 color, float sceneNdcZ, float pixelNdcZ, float2 occlusionParams, float2 uv)
         {
-            float near = viewProj._m32;
-            float pixelWorldZ = near / max(pixelNdcZ, SKY_DEPTH_EPS);
-            float sceneWorldZ = near / max(sceneNdcZ, SKY_DEPTH_EPS);
+            float pixelWorldZ = nearPlane / max(pixelNdcZ, SKY_DEPTH_EPS);
+            float sceneWorldZ = nearPlane / max(sceneNdcZ, SKY_DEPTH_EPS);
             float occludedAlpha = occlusionParams.x;
             float occlusionTolerance = occlusionParams.y;
 
+            // SceneInfo is black on character pixels and colored on world geometry.
+            // Ground overlays z-fight with the floor at OccludedAlpha=0 unless world
+            // samples get a larger tolerance; character pixels stay strict so the
+            // player still occludes.
+            float3 sceneInfo = _sceneInfo.Sample(_sceneSampler, uv).rgb;
+            float isWorld = step(CHARACTER_MASK_THRESHOLD, max(sceneInfo.r, max(sceneInfo.g, sceneInfo.b)));
+            float effectiveTol = lerp(occlusionTolerance, max(occlusionTolerance, 0.45), isWorld);
+
             float behindMeters = max(pixelWorldZ - sceneWorldZ, 0.0);
-            float occlusionAlpha = behindMeters <= occlusionTolerance ? 1.0 : occludedAlpha;
+            float occlusionAlpha = behindMeters <= effectiveTol ? 1.0 : occludedAlpha;
 
             color.a *= occlusionAlpha;
             return color;
@@ -45,12 +47,11 @@ internal static class ShapeSharedShader
 
         float4 applyDistanceFade(float4 color, float pixelNdcZ, float2 fadeParams)
         {
-            float near = viewProj._m32;
             float fadeStart = fadeParams.x;
             float fadeStop = fadeParams.y;
             if (fadeStop < NO_FADE_SENTINEL)
             {
-                float pixelWorldZ = near / max(pixelNdcZ, SKY_DEPTH_EPS);
+                float pixelWorldZ = nearPlane / max(pixelNdcZ, SKY_DEPTH_EPS);
                 float range = max(fadeStop - fadeStart, DIVIDE_EPS);
                 color.a *= saturate((fadeStop - pixelWorldZ) / range);
             }
@@ -63,7 +64,7 @@ internal static class ShapeSharedShader
             float sceneNdcZ = _sceneDepth.Sample(_sceneSampler, uv).r;
             float pixelNdcZ = projPos.z;
 
-            color = applyOcclusionFade(color, sceneNdcZ, pixelNdcZ, occlusionParams);
+            color = applyOcclusionFade(color, sceneNdcZ, pixelNdcZ, occlusionParams, uv);
             color = applyDistanceFade(color, pixelNdcZ, fadeParams);
 
             return color;

@@ -18,6 +18,7 @@ internal class Image : IDisposable
         public Matrix InvViewProj;
         public Vector2 RenderTargetSize;
         public Vector2 PixelToUv;
+        public float NearPlane;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -94,15 +95,11 @@ internal class Image : IDisposable
                 float4x4 invViewProj;
                 float2 renderTargetSize;
                 float2 pixelToUv;
+                float nearPlane;
             };
 
             Texture2D<float4> _userTex : register(t3);
-            SamplerState _userSampler
-            {
-                Filter = MIN_MAG_MIP_LINEAR;
-                AddressU = CLAMP;
-                AddressV = CLAMP;
-            };
+            SamplerState _userSampler : register(s3);
 
             struct ImageInstance
             {
@@ -387,6 +384,8 @@ internal class Image : IDisposable
         _ctx.Context.PixelShader.SetConstantBuffer(0, _constantBuffer);
         _ctx.Context.GeometryShader.Set(null);
         _ctx.Context.Rasterizer.State = _rsFlat;
+        _ctx.BindSceneSampler();
+        _ctx.BindUserSampler();
     }
 
     private void BindProjected()
@@ -399,5 +398,7 @@ internal class Image : IDisposable
         _ctx.Context.PixelShader.SetConstantBuffer(0, _constantBuffer);
         _ctx.Context.GeometryShader.Set(null);
         _ctx.Context.Rasterizer.State = _rsProj;
+        _ctx.BindSceneSampler();
+        _ctx.BindUserSampler();
     }
 }

@@ -19,6 +19,7 @@ internal class DXRenderer : IDisposable
     public Sphere? Sphere { get; init; }
     public Image? Image { get; init; }
     public Sprite? Sprite { get; init; }
+    public OverlayMarker? OverlayMarker { get; init; }
     public FullScreenPass FSP { get; init; }
     public ClipZone ClipZone { get; init; }
 
@@ -41,6 +42,7 @@ internal class DXRenderer : IDisposable
     // Diagonal projection scale (M11, M22) from the active camera; used to convert pixel sizes to world units.
     public Vector2 ProjScale { get; private set; } = Vector2.One;
     public Vector3 CameraPos { get; private set; } = Vector3.Zero;
+    public float NearPlane { get; private set; } = 0.1f;
 
     public bool FanDegraded => FanFill == null;
 
@@ -109,6 +111,14 @@ internal class DXRenderer : IDisposable
         {
             PctService.Log.Error(e, "[Pictomancy] Failed to compile sprite shader; sprite draws will be skipped.");
         }
+        try
+        {
+            OverlayMarker = new(RenderContext, options.MaxOverlayMarkers);
+        }
+        catch (Exception e)
+        {
+            PctService.Log.Error(e, "[Pictomancy] Failed to compile overlay marker shader; text/dot draws will be skipped.");
+        }
 
         // TriFill's buffer doubles as the fan-fallback path's storage in degraded mode.
         TriFill = new(RenderContext, options.MaxTriangleVertices + (FanDegraded ? options.MaxFans * 360 : 0));
@@ -161,6 +171,7 @@ internal class DXRenderer : IDisposable
         Sphere?.Dispose();
         Image?.Dispose();
         Sprite?.Dispose();
+        OverlayMarker?.Dispose();
         ClipZone.Dispose();
         FSP.Dispose();
         _clipZoneDSS.Dispose();
@@ -184,6 +195,7 @@ internal class DXRenderer : IDisposable
             var proj = renderCam->ProjectionMatrix;
             ProjScale = new Vector2(proj.M11, proj.M22);
             CameraPos = renderCam->Origin;
+            NearPlane = renderCam->NearPlane > 0f ? renderCam->NearPlane : 0.1f;
         }
 
         bool useMask = mask is UIMask.BackbufferAlpha;
@@ -206,18 +218,31 @@ internal class DXRenderer : IDisposable
     {
         var rtSize = new Vector2(ViewportSize.X, ViewportSize.Y);
         var pixelToUv = new Vector2(sceneDepthUvScale.X, sceneDepthUvScale.Y) / rtSize;
-        TriFill.UpdateConstants(new() { ViewProj = ViewProj, PixelToUv = pixelToUv });
-        FanFill?.UpdateConstants(new() { ViewProj = ViewProj, PixelToUv = pixelToUv });
-        Stroke?.UpdateConstants(new() { ViewProj = ViewProj, RenderTargetSize = rtSize, PixelToUv = pixelToUv });
+        TriFill.UpdateConstants(new() { ViewProj = ViewProj, PixelToUv = pixelToUv, NearPlane = NearPlane });
+        FanFill?.UpdateConstants(new() { ViewProj = ViewProj, PixelToUv = pixelToUv, NearPlane = NearPlane });
+        Stroke?.UpdateConstants(new() { ViewProj = ViewProj, RenderTargetSize = rtSize, PixelToUv = pixelToUv, NearPlane = NearPlane });
 
-        if (Sprite?.HasPending == true)
+        if (Sprite?.HasPending == true || OverlayMarker?.HasPending == true)
         {
-            Sprite.UpdateConstants(new()
+            var overlayConsts = new Sprite.Constants
             {
                 ViewProj = ViewProj,
                 RenderTargetSize = rtSize,
                 PixelToUv = pixelToUv,
-            });
+                NearPlane = NearPlane,
+            };
+            if (Sprite?.HasPending == true)
+                Sprite.UpdateConstants(overlayConsts);
+            if (OverlayMarker?.HasPending == true)
+            {
+                OverlayMarker.UpdateConstants(new OverlayMarker.Constants
+                {
+                    ViewProj = ViewProj,
+                    RenderTargetSize = rtSize,
+                    PixelToUv = pixelToUv,
+                    NearPlane = NearPlane,
+                });
+            }
         }
 
         if (ProjectedFanFill?.HasPending == true || ProjectedTriFill?.HasPending == true || Sphere?.HasPending == true || Image?.HasPending == true)
@@ -236,6 +261,7 @@ internal class DXRenderer : IDisposable
                     RenderTargetSize = rtSize,
                     PixelToUv = pixelToUv,
                     CameraPos = CameraPos,
+                    NearPlane = NearPlane,
                 });
             }
             if (ProjectedTriFill?.HasPending == true)
@@ -247,6 +273,7 @@ internal class DXRenderer : IDisposable
                     RenderTargetSize = rtSize,
                     PixelToUv = pixelToUv,
                     CameraPos = CameraPos,
+                    NearPlane = NearPlane,
                 });
             }
             if (Sphere?.HasPending == true)
@@ -258,6 +285,7 @@ internal class DXRenderer : IDisposable
                     RenderTargetSize = rtSize,
                     PixelToUv = pixelToUv,
                     CameraPos = CameraPos,
+                    NearPlane = NearPlane,
                 });
             }
             if (Image?.HasPending == true)
@@ -268,11 +296,12 @@ internal class DXRenderer : IDisposable
                     InvViewProj = invViewProj,
                     RenderTargetSize = rtSize,
                     PixelToUv = pixelToUv,
+                    NearPlane = NearPlane,
                 });
             }
         }
 
-        bool hasShapes = TriFill.HasPending || FanFill?.HasPending == true || ProjectedFanFill?.HasPending == true || ProjectedTriFill?.HasPending == true || Stroke?.HasPending == true || Sphere?.HasPending == true || Image?.HasPending == true || Sprite?.HasPending == true;
+        bool hasShapes = TriFill.HasPending || FanFill?.HasPending == true || ProjectedFanFill?.HasPending == true || ProjectedTriFill?.HasPending == true || Stroke?.HasPending == true || Sphere?.HasPending == true || Image?.HasPending == true || Sprite?.HasPending == true || OverlayMarker?.HasPending == true;
         if (hasShapes && sceneDepthSRV != null)
         {
             // DSV-only target with cleared stencil for the clip-zone pass.
@@ -293,6 +322,11 @@ internal class DXRenderer : IDisposable
             RenderContext.Context.PixelShader.SetShaderResource(0, sceneDepthSRV);
             RenderContext.Context.PixelShader.SetShaderResource(1, sceneInfoSRV);
             RenderContext.Context.PixelShader.SetShaderResource(2, sceneNormalSRV);
+            RenderContext.BindSceneSampler();
+        }
+        else
+        {
+            ClipZone.Discard();
         }
 
         FlushProjectedInOrder();
@@ -301,24 +335,35 @@ internal class DXRenderer : IDisposable
         Sphere?.Flush();
         Image?.FlushFlat(CameraPos);
         Sprite?.Flush(CameraPos);
+        OverlayMarker?.Flush(CameraPos);
         Stroke?.Flush();
 
-        var device = Device.Instance();
-        if (device != null &&
-            device->SwapChain != null &&
-            device->SwapChain->BackBuffer != null &&
-            device->SwapChain->BackBuffer->D3D11Texture2D != null)
+        bool composited = false;
+        if (mask is UIMask.BackbufferAlpha)
         {
-            nint bbPtr = (IntPtr)device->SwapChain->BackBuffer->D3D11Texture2D;
-            Marshal.AddRef(bbPtr);
-            using var backBuffer = new Texture2D(bbPtr);
+            var device = Device.Instance();
+            if (device != null &&
+                device->SwapChain != null &&
+                device->SwapChain->BackBuffer != null &&
+                device->SwapChain->BackBuffer->D3D11Texture2D != null)
+            {
+                nint bbPtr = (IntPtr)device->SwapChain->BackBuffer->D3D11Texture2D;
+                Marshal.AddRef(bbPtr);
+                using var backBuffer = new Texture2D(bbPtr);
 
-            RenderTarget!.ExecuteFSP(RenderContext, backBuffer, FSP);
+                try
+                {
+                    RenderTarget!.ExecuteFSP(RenderContext, backBuffer, FSP);
+                    composited = true;
+                }
+                catch (Exception ex)
+                {
+                    PctService.Log.Warning(ex, "[Pictomancy] DXRenderer.EndFrame: backbuffer composite failed; drawing unmasked.");
+                }
+            }
         }
-        else
-        {
-            PctService.Log.Warning("[Pictomancy] DXRenderer.EndFrame: Device or BackBuffer is null; skipping combined pass.");
-        }
+        if (!composited)
+            RenderTarget!.ExecuteUnmaskedFSP(RenderContext, FSP);
 
         RenderContext.Execute();
         return RenderTarget;
@@ -456,6 +501,18 @@ internal class DXRenderer : IDisposable
         Image.Add(nativePtr, center, right, down, p);
         if (p.ProjectionHeight > 0f)
             AppendProjectedRun(ProjectionType.Image);
+    }
+
+    public bool DrawDot(Vector3 worldPosition, float radiusPixels, uint color, PctDxParams p)
+    {
+        if (OverlayMarker == null) return false;
+        OverlayMarker.AddDot(worldPosition, radiusPixels, color, p);
+        return true;
+    }
+
+    public bool DrawWorldText(Vector3 worldPosition, uint color, string text, float scale, PctDxParams p)
+    {
+        return OverlayMarker?.AddText(worldPosition, color, text, scale, p) == true;
     }
 
     public void DrawSprite(IntPtr nativePtr, Vector3 worldPosition, Vector2 screenSize, Vector2 offset, PctDxParams p)

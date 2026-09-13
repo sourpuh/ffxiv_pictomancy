@@ -62,11 +62,7 @@ Fans, Triangles, and Images may be projected onto the world.
 <img src="ReadmeImages/texturePrimitive.png">
 
 Pictomancy also supports drawing text and dots at world positions.
-These currently do not use the pictomancy renderer; they fall back to ImGui drawing functions.
-As such they have a few limitations:
-* No UI masking
-* No Occlusion / Depth testing
-* Not drawn if AutoDraw is disabled
+These use the DirectX overlay, so they occlude against the scene, respect clip zones, and follow AutoDraw like other primitives.
 
 ### Drawing an ImGui overlay with DirectX Renderer
 ```c#
