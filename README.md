@@ -142,16 +142,12 @@ The height in world meters at which to project the primitive. Projections are dr
 #### AutoDraw & UI Masking
 UI masking is used to hide the pictomancy overlay behind the native UI.
 * `Default` uses the best possible mask solution.
-    1. `None` if [Gaolbreak](https://github.com/sourpuh/ffxiv_gaolbreak) or NativeOverlay is active
+    1. `None` if [Gaolbreak](https://github.com/sourpuh/ffxiv_gaolbreak) is active
     2. `BackBufferAlpha`
-* `None` does not mask the UI, which means the UI is covered unless using [Gaolbreak](https://github.com/sourpuh/ffxiv_gaolbreak) or NativeOverlay.
+* `None` does not mask the UI, which means the UI is covered unless using [Gaolbreak](https://github.com/sourpuh/ffxiv_gaolbreak).
 * `BackbufferAlpha` is the only UI mask; it does not work with 3D resolution scaling.
     * `BackbufferAlpha` will fallback to `None` when it detects 3D resolution scaling.
     * *Some locations in the game have noise in the BackBuffer alpha, such as O8 (Kefka).
-* AutoDraw supports a NativeOverlay option which draws behind the native UI but has two issues:
-    1. It does not display over Nameplates.
-    1. It lags behind by one frame which causes ghosting effects when moving.
-<img src="ReadmeImages/autodrawAndMask.png">
 
 ### Drawing with in-game VFX
 You must specify an ID for each element you draw. IDs should be consistent across frames and unique for each VFX with the same path.

@@ -17,7 +17,6 @@ public class PctDrawList : IDisposable
     internal readonly SceneInfo _sceneInfo;
     internal readonly SceneNormal _sceneNormal;
     internal readonly AutoDraw _autodraw;
-    internal readonly PctOverlayNode? _overlayNode;
     internal readonly ImGuiRenderer _fallbackRenderer;
     internal readonly bool isMyWindow;
     private PctTexture? _texture;
@@ -26,7 +25,7 @@ public class PctDrawList : IDisposable
     /// <summary>Default rendering params applied to any shape that doesn't pass an explicit override.</summary>
     public PctDxParams DefaultParams { get; }
 
-    internal PctDrawList(ImDrawListPtr? drawlist, DXRenderer renderer, SceneDepth sceneDepth, SceneInfo sceneInfo, SceneNormal sceneNormal, AutoDraw autoDraw, UIMask mask, PctOverlayNode? overlayNode = null, PctDxParams? defaultParams = null)
+    internal PctDrawList(ImDrawListPtr? drawlist, DXRenderer renderer, SceneDepth sceneDepth, SceneInfo sceneInfo, SceneNormal sceneNormal, AutoDraw autoDraw, UIMask mask, PctDxParams? defaultParams = null)
     {
         DefaultParams = defaultParams ?? new PctDxParams();
         if (drawlist != null)
@@ -54,7 +53,6 @@ public class PctDrawList : IDisposable
         _sceneInfo = sceneInfo;
         _sceneNormal = sceneNormal;
         _autodraw = autoDraw;
-        _overlayNode = overlayNode;
         _texture = null;
         _renderer.BeginFrame(mask);
         _sceneDepth.Update();
@@ -80,22 +78,11 @@ public class PctDrawList : IDisposable
         PctTexture texture = DrawToTexture();
         switch (_autodraw)
         {
-            case AutoDraw.NativeOverlay:
-                if (_overlayNode == null)
-                {
-                    goto case AutoDraw.ImGuiOverlay;
-                }
-                _overlayNode.IsVisible = true;
-                _overlayNode.UpdateTexture(_renderer.RenderTarget?.ProcessedTexture, _renderer.RenderTarget?.ProcessedSRV);
-                break;
             case AutoDraw.ImGuiOverlay:
                 _drawList.AddImage(
                     texture.TextureId,
                     ImGuiHelpers.MainViewport.Pos,
                     ImGuiHelpers.MainViewport.Pos + texture.Size);
-                goto default;
-            default:
-                _overlayNode?.IsVisible = false;
                 break;
         }
 
@@ -154,7 +141,7 @@ public class PctDrawList : IDisposable
     /// Add a screen-space rectangle that excludes pictomancy shapes from being drawn inside it.
     /// Coordinates are in pixels relative to the main viewport (same convention as ImGui).
     /// </summary>
-    public void AddClipZone(Rectangle rectangle)
+    public void AddClipZone(System.Drawing.Rectangle rectangle)
     {
         _renderer.AddClipZone(new(rectangle.Left, rectangle.Top), new(rectangle.Right, rectangle.Bottom));
     }

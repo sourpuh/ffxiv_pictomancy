@@ -6,8 +6,6 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Kernel;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-using KamiToolKit;
-using KamiToolKit.Overlay.UiOverlay;
 using Pictomancy.DXDraw;
 using Pictomancy.VfxDraw;
 
@@ -29,8 +27,6 @@ public class PctService
     private static SceneNormal? _sceneNormal;
 
     private static VfxRenderer? _vfxRenderer;
-    private static OverlayController? _overlayController;
-    private static PctOverlayNode? _overlayNode;
     private static GaolbreakHeartbeatReader _gbHeartbeat;
     public static VfxRenderer VfxRenderer => _vfxRenderer;
 
@@ -38,7 +34,6 @@ public class PctService
     internal static PctDrawHints Hints;
 
     private static bool _initialized;
-    private static bool _kamiInitialized;
     private static bool _vfxFrameworkSubscribed;
 
     /// <summary>
@@ -56,18 +51,6 @@ public class PctService
 
         if (options.EnableDxRenderer)
         {
-            if (options.EnableKtkOutput)
-            {
-                KamiToolKitLibrary.Initialize(pluginInterface, "PctOverlay");
-                _kamiInitialized = true;
-                Framework.RunOnFrameworkThread(() =>
-                {
-                    _overlayController = new();
-                    _overlayNode = new();
-                    _overlayController.AddNode(_overlayNode);
-                });
-            }
-
             _dxRenderer = new(options);
             _sceneDepth = new();
             _sceneInfo = new();
@@ -95,14 +78,6 @@ public class PctService
     {
         if (!_initialized) return;
         _initialized = false;
-
-        _overlayController?.Dispose();
-        _overlayController = null;
-        if (_kamiInitialized)
-        {
-            KamiToolKitLibrary.Dispose();
-            _kamiInitialized = false;
-        }
         _dxRenderer?.Dispose();
         _dxRenderer = null;
         _sceneDepth?.Dispose();
@@ -153,14 +128,8 @@ public class PctService
         if (!Hints.DrawInCutscene && IsInCutscene()) return null;
         if (!Hints.DrawWhenFaded && IsFaded()) return null;
 
-        var native = Hints.AutoDraw is AutoDraw.NativeOverlay;
-
         var mask = Hints.UIMask;
-        if (native)
-        {
-            mask = UIMask.None;
-        }
-        else if (mask is UIMask.Default)
+        if (mask is UIMask.Default)
         {
             mask = _gbHeartbeat.Alive() || IsResolutionScaled() ? UIMask.None : UIMask.BackbufferAlpha;
         }
@@ -173,7 +142,6 @@ public class PctService
             _sceneNormal,
             Hints.AutoDraw,
             mask,
-            _overlayNode,
             Hints.DefaultParams
         );
     }
