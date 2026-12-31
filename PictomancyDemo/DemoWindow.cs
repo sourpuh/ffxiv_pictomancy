@@ -355,7 +355,7 @@ public sealed class DemoWindow : Window, IDisposable
             ImGui.Checkbox("Fill", ref DrawFill);
             ImGui.SameLine();
             ImGui.Checkbox("Outline", ref DrawOutline);
-            ImGui.SliderFloat("Half width", ref HalfWidth, 0.05f, 5f);
+            ImGui.SliderFloat("Half width", ref HalfWidth, 0f, 5f);
             ImGui.SliderFloat("Thickness", ref Thickness, 0.5f, 10f);
             ImGui.ColorEdit4("Color (center)", ref Color);
             ImGui.ColorEdit4("Color (edge)", ref OuterColor);

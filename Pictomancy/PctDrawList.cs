@@ -210,6 +210,13 @@ public class PctDrawList : IDisposable
 
     public void AddLine(Vector3 start, Vector3 stop, float halfWidth, uint color, float thickness = 2, PctDxParams? p = null)
     {
+        if (halfWidth == 0)
+        {
+            PathLineTo(start);
+            PathLineTo(stop);
+            PathStroke(color, PctStrokeFlags.None, thickness, p);
+            return;
+        }
         Vector3 direction = stop - start;
         Vector3 perpendicular = halfWidth * Vector3.Normalize(Vector3.Cross(direction, Vector3.UnitY));
         AddQuad(start - perpendicular, stop - perpendicular, stop + perpendicular, start + perpendicular, color, thickness, p);
@@ -278,6 +285,12 @@ public class PctDrawList : IDisposable
     public void AddFan(Vector3 origin, float innerRadius, float outerRadius, float minAngle, float maxAngle, uint color, uint numSegments = 0, float thickness = 2, PctDxParams? p = null)
     {
         bool isCircle = maxAngle - minAngle >= 2 * MathF.PI - 0.000001;
+        if (innerRadius == outerRadius)
+        {
+            PathArcTo(origin, outerRadius, minAngle, maxAngle, numSegments);
+            PathStroke(color, isCircle ? PctStrokeFlags.Closed : PctStrokeFlags.None, thickness, p);
+            return;
+        }
         PathArcTo(origin, outerRadius, minAngle, maxAngle, numSegments);
         if (innerRadius > 0)
         {
