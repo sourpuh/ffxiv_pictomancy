@@ -137,7 +137,7 @@ internal class FanFill : IDisposable
                 float2 fadeParams : FADEPARAMS;
             };
 
-            VSOutput vs(in Fan instance, uint vertexId: SV_VERTEXID, uint instanceId: SV_INSTANCEID)
+            VSOutput vs(in Fan instance, uint vertexId : SV_VERTEXID)
             {
                 VSOutput o;
 
