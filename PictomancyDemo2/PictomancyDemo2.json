@@ -1,0 +1,10 @@
+{
+  "Name": "Pictomancy Demo 2",
+  "Author": "sourpuh",
+  "Punchline": "Second test bench for Pictomancy library changes.",
+  "Description": "Copy of the Pictomancy demo for testing two plugins at once. Open with /pctdemo2.",
+  "InternalName": "PictomancyDemo2",
+  "RepoUrl": "https://github.com/sourpuh/ffxiv_pictomancy",
+  "ApplicableVersion": "any",
+  "Tags": [ "dev", "demo", "pictomancy" ]
+}

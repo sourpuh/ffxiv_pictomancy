@@ -3,6 +3,7 @@ using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
 using Pictomancy;
+using Pictomancy.DXDraw;
 using System.Diagnostics;
 using System.Numerics;
 
@@ -39,7 +40,7 @@ public sealed class DemoWindow : Window, IDisposable
 
     private static IDalamudTextureWrap? _iconWrap;
 
-    public DemoWindow() : base("Pictomancy Demo")
+    public DemoWindow() : base(DemoPlugin.Title)
     {
         IsOpen = false;
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -55,6 +56,14 @@ public sealed class DemoWindow : Window, IDisposable
 
     public override void Draw()
     {
+        var status = PctService.AlphaClearStatus switch
+        {
+            ClearStatus.ClearedByThis => "cleared by this plugin",
+            ClearStatus.ClearedByOther => "cleared by another plugin",
+            _ => "not cleared",
+        };
+        ImGui.TextUnformatted($"Backbuffer alpha: {status}");
+
         if (!ImGui.BeginTabBar("##pctdemo_tabs")) return;
 
         if (ImGui.BeginTabItem("DX"))

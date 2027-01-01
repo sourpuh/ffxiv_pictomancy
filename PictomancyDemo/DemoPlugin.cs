@@ -9,7 +9,15 @@ namespace PictomancyDemo;
 
 public sealed class DemoPlugin : IDalamudPlugin
 {
+#if DEMO2
+    public const string Name = "PictomancyDemo2";
+    public const string Title = "Pictomancy Demo 2";
+    private const string CommandName = "/pctdemo2";
+#else
+    public const string Name = "PictomancyDemo";
+    public const string Title = "Pictomancy Demo";
     private const string CommandName = "/pctdemo";
+#endif
 
     [PluginService] public static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] public static ICommandManager CommandManager { get; private set; } = null!;
@@ -21,21 +29,21 @@ public sealed class DemoPlugin : IDalamudPlugin
     [PluginService] public static IDataManager DataManager { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
 
-    private readonly WindowSystem _windowSystem = new("PictomancyDemo");
+    private readonly WindowSystem _windowSystem = new(Name);
     private DemoWindow? _window;
     private PctContext? _pctCtx;
 
     public DemoPlugin()
     {
-        Log.Information("[PictomancyDemo] ctor: services injected");
+        Log.Information($"[{Name}] ctor: services injected");
         try
         {
             _pctCtx = PctService.Initialize(PluginInterface, new PctOptions());
-            Log.Information("[PictomancyDemo] PctService.Initialize OK");
+            Log.Information($"[{Name}] PctService.Initialize OK");
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "[PictomancyDemo] PctService.Initialize failed; demo will run without drawing");
+            Log.Error(ex, $"[{Name}] PctService.Initialize failed; demo will run without drawing");
         }
 
         _window = new DemoWindow();
@@ -47,7 +55,7 @@ public sealed class DemoPlugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open the Pictomancy demo window.",
+            HelpMessage = $"Open the {Title} window.",
         });
     }
 
@@ -74,7 +82,7 @@ public sealed class DemoPlugin : IDalamudPlugin
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "[PictomancyDemo] WindowSystem.Draw threw");
+            Log.Error(ex, $"[{Name}] WindowSystem.Draw threw");
         }
 
         if (_pctCtx != null && _window?.IsOpen == true && _window.WorldDrawEnabled)
@@ -85,7 +93,7 @@ public sealed class DemoPlugin : IDalamudPlugin
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "[PictomancyDemo] DrawWorld threw");
+                Log.Error(ex, $"[{Name}] DrawWorld threw");
                 _window.WorldDrawEnabled = false;
             }
         }

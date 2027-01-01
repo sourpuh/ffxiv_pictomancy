@@ -8,8 +8,8 @@ public enum UIMask
     None,
     /// <summary>
     /// Mask pixels where the game's backbuffer alpha indicates UI. Pictomancy renders "behind" the UI.
-    /// Automatically disabled if using AutoDraw.NativeOverlay.
-    /// There are some locations where this mask does not work well, such as O8.
+    /// When using this setting, Pictomancy destructively clears the backbuffer alpha before the game draws its UI.
+    /// There are no known negative side effects of doing this.
     /// </summary>
     BackbufferAlpha,
 }

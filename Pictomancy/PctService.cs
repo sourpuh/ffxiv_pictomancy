@@ -3,11 +3,13 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
-using FFXIVClientStructs.FFXIV.Client.Graphics.Kernel;
-using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Pictomancy.DXDraw;
 using Pictomancy.VfxDraw;
+using System.Runtime.CompilerServices;
+
+[assembly: InternalsVisibleTo("PictomancyDemo")]
+[assembly: InternalsVisibleTo("PictomancyDemo2")]
 
 namespace Pictomancy;
 
@@ -22,6 +24,7 @@ public class PctService
     [PluginService] internal static IGameInteropProvider HookProvider { get; private set; } = null!;
 
     private static DXRenderer? _dxRenderer;
+    private static BackbufferAlphaClear? _alphaClear;
     private static SceneDepth? _sceneDepth;
     private static SceneInfo? _sceneInfo;
     private static SceneNormal? _sceneNormal;
@@ -56,6 +59,14 @@ public class PctService
             _sceneInfo = new();
             _sceneNormal = new();
             _gbHeartbeat = new(pluginInterface);
+            try
+            {
+                _alphaClear = new();
+            }
+            catch (Exception e)
+            {
+                Log.Error(e, "[Pictomancy] Failed to create backbuffer alpha clear; BackbufferAlpha will use the uncleared alpha.");
+            }
         }
 
         if (options.EnableVfxRenderer)
@@ -78,6 +89,8 @@ public class PctService
     {
         if (!_initialized) return;
         _initialized = false;
+        _alphaClear?.Dispose();
+        _alphaClear = null;
         _dxRenderer?.Dispose();
         _dxRenderer = null;
         _sceneDepth?.Dispose();
@@ -94,6 +107,8 @@ public class PctService
             _vfxFrameworkSubscribed = false;
         }
     }
+
+    internal static ClearStatus AlphaClearStatus => _alphaClear?.Status ?? ClearStatus.NotCleared;
 
     internal static void Update(IFramework framework)
     {
@@ -131,8 +146,10 @@ public class PctService
         var mask = Hints.UIMask;
         if (mask is UIMask.Default)
         {
-            mask = _gbHeartbeat.Alive() || IsResolutionScaled() ? UIMask.None : UIMask.BackbufferAlpha;
+            mask = _gbHeartbeat.Alive() ? UIMask.None : UIMask.BackbufferAlpha;
         }
+        if (mask is UIMask.BackbufferAlpha)
+            _alphaClear?.Request();
 
         return DrawList = new PctDrawList(
             imguidrawlist,
@@ -149,15 +166,6 @@ public class PctService
     private static bool IsInCutscene()
     {
         return Condition[ConditionFlag.OccupiedInCutSceneEvent] || Condition[ConditionFlag.WatchingCutscene78];
-    }
-
-    private static unsafe bool IsResolutionScaled()
-    {
-        var device = Device.Instance();
-        var rtm = RenderTargetManager.Instance();
-        if (device == null || rtm == null || rtm->DepthStencil == null) return false;
-        return rtm->DepthStencil->ActualWidth != device->Width
-            || rtm->DepthStencil->ActualHeight != device->Height;
     }
 
     private unsafe static bool IsFaded()

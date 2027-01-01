@@ -3,7 +3,7 @@ namespace Pictomancy;
 /// <summary>
 /// Hints for Pictomancy drawing. Use object-initializer syntax to set just what you need:
 /// <code>
-/// var hints = new PctDrawHints { AutoDraw = AutoDraw.NativeOverlay, DefaultParams = new() { OccludedAlpha = 0.3f } };
+/// var hints = new PctDrawHints { AutoDraw = AutoDraw.ImGuiOverlay, DefaultParams = new() { OccludedAlpha = 0.3f } };
 /// </code>
 /// These are called "hints" instead of "settings" because they may not always be respected.
 /// </summary>

@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pictomancy", "Pictomancy\Pi
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PictomancyDemo", "PictomancyDemo\PictomancyDemo.csproj", "{8F253ECB-98EA-40AC-AAFB-BBC2E884E262}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PictomancyDemo2", "PictomancyDemo2\PictomancyDemo2.csproj", "{44CF9737-D5F5-437F-B55A-08C69C8ABED8}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -21,6 +23,10 @@ Global
 		{8F253ECB-98EA-40AC-AAFB-BBC2E884E262}.Debug|x64.Build.0 = Debug|x64
 		{8F253ECB-98EA-40AC-AAFB-BBC2E884E262}.Release|x64.ActiveCfg = Release|x64
 		{8F253ECB-98EA-40AC-AAFB-BBC2E884E262}.Release|x64.Build.0 = Release|x64
+		{44CF9737-D5F5-437F-B55A-08C69C8ABED8}.Debug|x64.ActiveCfg = Debug|x64
+		{44CF9737-D5F5-437F-B55A-08C69C8ABED8}.Debug|x64.Build.0 = Debug|x64
+		{44CF9737-D5F5-437F-B55A-08C69C8ABED8}.Release|x64.ActiveCfg = Release|x64
+		{44CF9737-D5F5-437F-B55A-08C69C8ABED8}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

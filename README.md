@@ -105,7 +105,7 @@ if (drawList != null)
 {
     // Applies drawlist default params:
     drawList.AddCircleFilled(origin, radius, fillColor);
-    
+
     // Applies override params:
     // Project the circle +/- 10 meters vertically
     drawList.AddCircleFilled(origin, radius, fillColor,
@@ -145,9 +145,8 @@ UI masking is used to hide the pictomancy overlay behind the native UI.
     1. `None` if [Gaolbreak](https://github.com/sourpuh/ffxiv_gaolbreak) is active
     2. `BackBufferAlpha`
 * `None` does not mask the UI, which means the UI is covered unless using [Gaolbreak](https://github.com/sourpuh/ffxiv_gaolbreak).
-* `BackbufferAlpha` is the only UI mask; it does not work with 3D resolution scaling.
-    * `BackbufferAlpha` will fallback to `None` when it detects 3D resolution scaling.
-    * *Some locations in the game have noise in the BackBuffer alpha, such as O8 (Kefka).
+* `BackbufferAlpha` is the only UI mask.
+    * *When using this setting, Pictomancy destructively clears the backbuffer alpha before the game draws its UI. There are no known negative side effects of doing this.
 
 ### Drawing with in-game VFX
 You must specify an ID for each element you draw. IDs should be consistent across frames and unique for each VFX with the same path.
