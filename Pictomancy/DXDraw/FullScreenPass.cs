@@ -75,10 +75,7 @@ internal class FullScreenPass : IDisposable
                 if (useMask > 0.5)
                 {
                     float4 mask = maskTexture.Sample(TextureSampler, input.uv);
-                    // Apply mask alpha squared.
-                    // (I don't think this is mathematically correct but it looks better)
                     maskAlpha = 1 - mask.a;
-                    maskAlpha *= maskAlpha;
                 }
                 color.a = min(color.a, maxAlpha) * maskAlpha;
                 return color;
